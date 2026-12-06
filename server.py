@@ -11,6 +11,7 @@ On Render:  set BOT_TOKEN and CHAT_ID in the Environment tab (no need to edit th
 
 import json
 import os
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -27,13 +28,19 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def send_to_telegram(text):
     """Send a plain text message to the configured chat."""
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
-    data = json.dumps({"chat_id": CHAT_ID, "text": text}).encode("utf-8")
+    url = f"https://api.telegram.org/bot{BOT_TOKEN.strip()}/sendMessage"
+    data = json.dumps({"chat_id": CHAT_ID.strip(), "text": text}).encode("utf-8")
     req = urllib.request.Request(
         url, data=data, headers={"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        return resp.status == 200
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.status == 200
+    except urllib.error.HTTPError as exc:
+        # Print Telegram's own explanation (the "description" field) to the logs
+        body = exc.read().decode("utf-8", "replace")
+        print("Telegram answered", exc.code, body, flush=True)
+        raise
 
 
 def clean(value, limit=100):
@@ -131,5 +138,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Server running on http://localhost:{PORT}")
+    # Safe startup check: shows which values Render really loaded (the secret part is never printed)
+    bot_id = BOT_TOKEN.strip().split(":")[0]
+    print(f"Bot id (part before ':'): {bot_id}", flush=True)
+    print(f"Token length: {len(BOT_TOKEN.strip())}", flush=True)
+    print(f"Chat id: {CHAT_ID.strip()}", flush=True)
+    print(f"Server running on port {PORT}", flush=True)
     HTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
