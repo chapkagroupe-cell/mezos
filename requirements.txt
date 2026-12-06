@@ -1,0 +1,2 @@
+# No external packages needed: server.py uses only the Python standard library.
+# Python 3.8 or newer is enough.
